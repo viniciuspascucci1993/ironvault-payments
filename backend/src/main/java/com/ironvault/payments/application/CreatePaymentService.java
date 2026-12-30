@@ -199,6 +199,7 @@ public class CreatePaymentService implements CreatePaymentUseCase {
     private String generateHash(CreatePaymentCommand command) {
         try {
             Map<String, String> payload = new LinkedHashMap<>();
+            payload.put("merchantId", String.valueOf(command.getMerchantId()));
             payload.put("amount", normalizeAmount(command.getAmount()));
             payload.put("currency", normalizeTextUpper(command.getCurrency()));
             payload.put("paymentMethod", normalizeTextUpper(command.getPaymentMethod()));
