@@ -29,6 +29,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -199,6 +200,11 @@ public class PaymentController {
         String merchantIdAttr = (String) httpRequest.getAttribute("merchantId");
         UUID requesterMerchantId = merchantIdAttr != null ? UUID.fromString(merchantIdAttr) : null;
         boolean isAdmin = httpRequest.isUserInRole("ADMIN");
+
+        // Filtro vazio traria os pagamentos de todos os lojistas
+        if (!isAdmin && requesterMerchantId == null) {
+            return ResponseEntity.ok(new PageResult<>(List.of(), page, size, 0, 0));
+        }
 
         UUID merchantIdFilter = isAdmin ? null : requesterMerchantId;
 

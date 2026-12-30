@@ -87,6 +87,12 @@ public class TransactionController {
         String merchantIdAttr = (String) httpRequest.getAttribute("merchantId");
         UUID requesterMerchantId = merchantIdAttr != null ? UUID.fromString(merchantIdAttr) : null;
         boolean isAdmin = httpRequest.isUserInRole("ADMIN");
+
+        // Filtro vazio traria as transações de todos os lojistas
+        if (!isAdmin && requesterMerchantId == null) {
+            return ResponseEntity.ok(new PageResult<>(List.of(), page, size, 0, 0));
+        }
+
         UUID merchantIdFilter = isAdmin ? null : requesterMerchantId;
 
         PageResult<TransactionResponse> response = getAllTransactionsUseCase
