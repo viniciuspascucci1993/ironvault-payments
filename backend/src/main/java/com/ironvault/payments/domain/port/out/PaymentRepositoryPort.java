@@ -6,6 +6,8 @@ import com.ironvault.payments.domain.query.PageQuery;
 import com.ironvault.payments.domain.query.PageResult;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,4 +27,6 @@ public interface PaymentRepositoryPort {
             PageQuery pageable);
 
     Optional<Payment> findByExternalId(String externalId);
+
+    List<Payment> findAwaitingConfirmation(Instant createdAfter);
 }

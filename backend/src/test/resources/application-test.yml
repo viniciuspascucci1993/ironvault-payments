@@ -23,6 +23,8 @@ app:
     mock-secret: ironvault-webhook-secret
     signature-tolerance-seconds: 300
   mercadopago:
+    reconcile-delay-ms: 3600000
     access-token: ${MERCADO_PAGO_ACCESS_TOKEN:TEST-fake-default-token}
   store:
+    notify-delay-ms: 3600000
     url:

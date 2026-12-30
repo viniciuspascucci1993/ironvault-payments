@@ -1,46 +1,38 @@
 package com.ironvault.payments.application;
 
-import com.ironvault.payments.adapter.out.client.StoreClient;
 import com.ironvault.payments.domain.enums.PaymentStatus;
-import com.ironvault.payments.domain.enums.TransactionStatus;
 import com.ironvault.payments.domain.model.Payment;
-import com.ironvault.payments.domain.model.PaymentGatewayResult;
 import com.ironvault.payments.domain.port.in.webhook.HandleMercadoPagoWebhookUseCase;
-import com.ironvault.payments.domain.port.out.PaymentGatewayPort;
 import com.ironvault.payments.domain.port.out.PaymentRepositoryPort;
-import com.ironvault.payments.domain.port.out.TransactionRepositoryPort;
 import com.ironvault.payments.domain.port.out.WebhookEventRepositoryPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
+/*
+ * O aviso só diz que algo mudou. O status vem sempre de uma consulta ao Mercado Pago,
+ * então um aviso falso não consegue aprovar pagamento.
+ */
 @Service
 @Slf4j
 public class HandleMercadoPagoWebhookService implements HandleMercadoPagoWebhookUseCase {
 
-    private final PaymentGatewayPort paymentGatewayPort;
     private final PaymentRepositoryPort paymentRepositoryPort;
     private final WebhookEventRepositoryPort webhookEventRepositoryPort;
-    private final TransactionRepositoryPort transactionRepositoryPort;
+    private final PaymentConfirmationService paymentConfirmationService;
 
-    private final StoreClient storeClient;
-
-    public HandleMercadoPagoWebhookService(PaymentGatewayPort paymentGatewayPort,
-                                           PaymentRepositoryPort paymentRepositoryPort,
+    public HandleMercadoPagoWebhookService(PaymentRepositoryPort paymentRepositoryPort,
                                            WebhookEventRepositoryPort webhookEventRepositoryPort,
-                                           TransactionRepositoryPort transactionRepositoryPort,
-                                           StoreClient storeClient) {
-        this.paymentGatewayPort = paymentGatewayPort;
+                                           PaymentConfirmationService paymentConfirmationService) {
         this.paymentRepositoryPort = paymentRepositoryPort;
         this.webhookEventRepositoryPort = webhookEventRepositoryPort;
-        this.transactionRepositoryPort = transactionRepositoryPort;
-        this.storeClient = storeClient;
+        this.paymentConfirmationService = paymentConfirmationService;
     }
 
     @Override
     public boolean handle(String eventId, String externalId) {
-        if (webhookEventRepositoryPort.existsById(eventId)) {
+        if (eventId != null && webhookEventRepositoryPort.existsById(eventId)) {
             log.warn("Duplicate webhook event ignored. eventId={}", eventId);
             return false;
         }
@@ -48,48 +40,17 @@ public class HandleMercadoPagoWebhookService implements HandleMercadoPagoWebhook
         Payment payment = paymentRepositoryPort.findByExternalId(externalId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found for externalId: " + externalId));
 
-        PaymentGatewayResult paymentGatewayResult = paymentGatewayPort.getPaymentStatus(externalId);
+        PaymentStatus status = paymentConfirmationService.confirm(payment);
 
-        if (paymentGatewayResult.getStatus() == PaymentStatus.PROCESSING) {
+        if (status == PaymentStatus.PROCESSING) {
             log.info("Payment still processing, skipping update. externalId={}", externalId);
             return false;
         }
 
-        payment.setStatus(paymentGatewayResult.getStatus());
-        payment.setGatewayCode(paymentGatewayResult.getGatewayCode());
-        payment.setGatewayMessage(paymentGatewayResult.getGatewayMessage());
-        payment.setUpdatedAt(Instant.now());
-        paymentRepositoryPort.save(payment);
-
-        transactionRepositoryPort.findByPaymentId(payment.getId())
-                        .stream()
-                                .findFirst()
-                                        .ifPresent((tx -> {
-                                            tx.setStatus(mapToTransactionStatus(paymentGatewayResult.getStatus()));
-                                            tx.setGatewayCode(paymentGatewayResult.getGatewayCode());
-                                            tx.setGatewayMessage(paymentGatewayResult.getGatewayMessage());
-                                            tx.setUpdatedAt(Instant.now());
-                                            transactionRepositoryPort.save(tx);
-                                        }));
-
-
-        webhookEventRepositoryPort.save(eventId, externalId, Instant.now());
-
-        if (paymentGatewayResult.getStatus() == PaymentStatus.APPROVED) {
-            storeClient.notifyOrderPaid(payment.getId().toString());
+        if (eventId != null) {
+            webhookEventRepositoryPort.save(eventId, externalId, Instant.now());
         }
 
-        log.info("Payment updated via MercadoPago webhook. externalId={} status={}", externalId,
-                paymentGatewayResult.getStatus());
         return true;
-    }
-
-    private TransactionStatus mapToTransactionStatus(PaymentStatus status) {
-        return switch (status) {
-            case APPROVED -> TransactionStatus.CAPTURED;
-            case REJECTED -> TransactionStatus.CANCELLED;
-            case FAILED -> TransactionStatus.FAILED;
-            default ->  TransactionStatus.PENDING;
-        };
     }
 }
