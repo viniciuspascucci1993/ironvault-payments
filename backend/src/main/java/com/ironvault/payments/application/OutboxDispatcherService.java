@@ -21,7 +21,7 @@ public class OutboxDispatcherService {
         this.processPaymentAsyncService = processPaymentAsyncService;
     }
 
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelayString = "${app.outbox.dispatch-delay-ms:500}")
     public void dispatch() {
 
         var pendingEvents = outboxEventRepository.findPendingEvents();

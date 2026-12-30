@@ -1,6 +1,6 @@
 package com.ironvault.payments.rest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.adapter.in.dto.PaymentRequest;
 import com.ironvault.payments.adapter.in.security.JwtTokenValidator;
 import com.ironvault.payments.adapter.out.client.MerchantsClient;
@@ -11,10 +11,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -41,16 +41,16 @@ public class PaymentControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private MerchantsClient merchantsClient;
 
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private PaymentGatewayPort paymentGatewayPort;
 
-    @MockBean
+    @MockitoBean
     private JwtTokenValidator jwtTokenValidator;
 
     @BeforeEach
@@ -121,7 +121,7 @@ public class PaymentControllerTest {
 
         String paymentId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .get("id")
-                .asText();
+                .asString();
 
         String approveBody = """
                 {
@@ -170,7 +170,7 @@ public class PaymentControllerTest {
 
         String paymentId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .get("id")
-                .asText();
+                .asString();
 
         String processingBody = """
                 {

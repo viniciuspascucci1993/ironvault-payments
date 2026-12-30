@@ -1,0 +1,3 @@
+# jjwt: esgotamento de memoria ao ler JWE comprimido. Sem versao corrigida.
+# Nao se aplica: o servico so valida JWT assinado (HMAC) e nao le JWE.
+CVE-2026-142242 exp:2027-03-31

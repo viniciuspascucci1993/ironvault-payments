@@ -37,15 +37,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Callable;
 
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 
 @SpringBootTest
 @ActiveProfiles("test")
 public class CreatePaymentIntegrationTest {
 
-    @MockBean
+    @MockitoBean
     private MerchantsClient merchantsClient;
 
     @Autowired
@@ -66,10 +66,10 @@ public class CreatePaymentIntegrationTest {
     @Autowired
     private OutboxDispatcherService outboxDispatcherService;
 
-    @MockBean
+    @MockitoBean
     private PaymentGatewayPort paymentGatewayPort;
 
-    @MockBean
+    @MockitoBean
     private JwtTokenValidator jwtTokenValidator;
 
 
