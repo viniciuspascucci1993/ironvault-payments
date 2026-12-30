@@ -2,6 +2,12 @@ spring:
   application:
     name: payments-backend
 
+  # Um job lento não pode segurar os outros
+  task:
+    scheduling:
+      pool:
+        size: 3
+
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

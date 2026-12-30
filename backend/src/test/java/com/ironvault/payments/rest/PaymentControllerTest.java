@@ -1,6 +1,6 @@
 package com.ironvault.payments.rest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.adapter.in.dto.PaymentRequest;
 import com.ironvault.payments.adapter.in.security.JwtTokenValidator;
 import com.ironvault.payments.adapter.out.client.MerchantsClient;
@@ -11,11 +11,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -41,16 +43,16 @@ public class PaymentControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private MerchantsClient merchantsClient;
 
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private PaymentGatewayPort paymentGatewayPort;
 
-    @MockBean
+    @MockitoBean
     private JwtTokenValidator jwtTokenValidator;
 
     @BeforeEach
@@ -121,7 +123,7 @@ public class PaymentControllerTest {
 
         String paymentId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .get("id")
-                .asText();
+                .asString();
 
         String approveBody = """
                 {
@@ -170,7 +172,7 @@ public class PaymentControllerTest {
 
         String paymentId = objectMapper.readTree(createResult.getResponse().getContentAsString())
                 .get("id")
-                .asText();
+                .asString();
 
         String processingBody = """
                 {
@@ -311,4 +313,64 @@ public class PaymentControllerTest {
                 .andExpect(header().exists("x-Correlation-Id")); // lowercase (Spring normaliza)
     }
 
+    @Test
+    @DisplayName("Should list nothing when user has no merchant")
+    void shouldListNothingWithoutMerchant() throws Exception {
+        createPayment("ironvault-" + UUID.randomUUID()).andExpect(status().isCreated());
+
+        when(jwtTokenValidator.extractRole(any())).thenReturn("MERCHANT");
+        when(jwtTokenValidator.extractMerchantId(any())).thenReturn(null);
+
+        mockMvc.perform(get("/api/payments").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+
+        mockMvc.perform(get("/api/transactions").header("Authorization", "Bearer test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    @DisplayName("Should not share idempotency key between merchants")
+    void shouldNotShareIdempotencyKeyBetweenMerchants() throws Exception {
+        String key = "ironvault-" + UUID.randomUUID();
+        createPayment(key).andExpect(status().isCreated());
+
+        when(jwtTokenValidator.extractMerchantId(any())).thenReturn(UUID.randomUUID().toString());
+
+        createPayment(key).andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("Should return 403 when merchant updates payment status")
+    void shouldForbidStatusUpdateForMerchant() throws Exception {
+        when(jwtTokenValidator.extractRole(any())).thenReturn("MERCHANT");
+
+        mockMvc.perform(patch("/api/payments/{id}/status", UUID.randomUUID())
+                        .header("Authorization", "Bearer test-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"APPROVED\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should return 400 when amount is negative")
+    void shouldRejectNegativeAmount() throws Exception {
+        mockMvc.perform(post("/api/payments")
+                        .header("Idempotency-Key", "ironvault-" + UUID.randomUUID())
+                        .header("Authorization", "Bearer test-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new PaymentRequest(
+                                BigDecimal.valueOf(-10), "BRL", "PIX", "test-description", "teste@gmail.com"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    private ResultActions createPayment(String idempotencyKey) throws Exception {
+        return mockMvc.perform(post("/api/payments")
+                .header("Idempotency-Key", idempotencyKey)
+                .header("Authorization", "Bearer test-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new PaymentRequest(
+                        BigDecimal.valueOf(100), "BRL", "PIX", "test-description", "teste@gmail.com"))));
+    }
 }

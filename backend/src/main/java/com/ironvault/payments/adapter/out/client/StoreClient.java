@@ -28,10 +28,11 @@ public class StoreClient {
         this.restTemplate = restTemplate;
     }
 
-    public void notifyOrderPaid(String paymentId) {
+    // Devolve false quando vale a pena tentar de novo
+    public boolean notifyOrderPaid(String paymentId) {
         if (storeUrl == null || storeUrl.isBlank()) {
             log.warn("app.store.url not configured, skipping store notification. paymentId={}", paymentId);
-            return;
+            return true;
         }
 
         HttpHeaders headers = new HttpHeaders();
@@ -44,11 +45,14 @@ public class StoreClient {
         try {
             restTemplate.postForEntity(storeUrl + "/api/internal/orders/paid", request, Void.class);
             log.info("Store notified: order paid. paymentId={}", paymentId);
+            return true;
         } catch (HttpClientErrorException.NotFound ex) {
             // Pagamento que nao veio da loja: nada a fazer
             log.debug("No store order for paymentId={}", paymentId);
+            return true;
         } catch (RestClientException ex) {
             log.error("Failed to notify store. paymentId={} error={}", paymentId, ex.getMessage());
+            return false;
         }
      }
 }

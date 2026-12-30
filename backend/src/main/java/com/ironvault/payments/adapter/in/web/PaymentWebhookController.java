@@ -1,6 +1,6 @@
 package com.ironvault.payments.adapter.in.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.adapter.in.dto.MercadoPagoWebhookRequest;
 import com.ironvault.payments.adapter.in.dto.MockGatewayWebhookRequest;
 import com.ironvault.payments.adapter.in.security.WebhookSignature;
@@ -117,7 +117,7 @@ public class PaymentWebhookController {
         }
 
         handleMercadoPagoWebhookUseCase.handle(
-                String.valueOf(request.getId()),
+                request.getId() != null ? request.getId().toString() : null,
                 request.getData().getId()
         );
 

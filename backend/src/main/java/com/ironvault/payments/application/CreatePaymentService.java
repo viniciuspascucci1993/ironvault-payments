@@ -1,6 +1,6 @@
 package com.ironvault.payments.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.domain.enums.*;
 import com.ironvault.payments.domain.exception.IdempotencyKeyConflictException;
 import com.ironvault.payments.domain.model.OutboxEvent;
@@ -199,6 +199,7 @@ public class CreatePaymentService implements CreatePaymentUseCase {
     private String generateHash(CreatePaymentCommand command) {
         try {
             Map<String, String> payload = new LinkedHashMap<>();
+            payload.put("merchantId", String.valueOf(command.getMerchantId()));
             payload.put("amount", normalizeAmount(command.getAmount()));
             payload.put("currency", normalizeTextUpper(command.getCurrency()));
             payload.put("paymentMethod", normalizeTextUpper(command.getPaymentMethod()));

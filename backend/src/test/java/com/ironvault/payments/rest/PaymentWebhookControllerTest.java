@@ -1,6 +1,6 @@
 package com.ironvault.payments.rest;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.adapter.in.security.JwtTokenValidator;
 import com.ironvault.payments.adapter.in.security.SecurityConfig;
 import com.ironvault.payments.adapter.in.web.PaymentWebhookController;
@@ -13,11 +13,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import javax.crypto.Mac;
@@ -40,10 +40,10 @@ public class PaymentWebhookControllerTest {
     private static final String SECRET = "ironvault-webhook-secret";
     private static final String URL = "/api/payments/webhooks/mock";
 
-    @MockBean
+    @MockitoBean
     private ApiKeyValidationClient apiKeyValidationClient;
 
-    @MockBean
+    @MockitoBean
     private HandleMercadoPagoWebhookUseCase handleMercadoPagoWebhookUseCase;
 
     @Autowired
@@ -52,13 +52,13 @@ public class PaymentWebhookControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private WebhookProcessingService webhookProcessingService;
 
-    @MockBean
+    @MockitoBean
     private JwtTokenValidator jwtTokenValidator;
 
-    @MockBean
+    @MockitoBean
     private HandleMockWebhookService handleMockWebhookService;
 
     private String validPayload;
