@@ -1,6 +1,6 @@
 package com.ironvault.payments.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.ironvault.payments.domain.enums.*;
 import com.ironvault.payments.domain.exception.IdempotencyKeyConflictException;
 import com.ironvault.payments.domain.model.OutboxEvent;

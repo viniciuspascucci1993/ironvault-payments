@@ -1,49 +1,35 @@
 package com.ironvault.payments.config;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
-import com.fasterxml.jackson.databind.module.SimpleModule;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
+
 /*
-* Configuração global do ObjectMapper usada em todo o projeto.
-* */
+ * Configuração global do JSON. O tipo de retorno precisa ser JsonMapper:
+ * com ObjectMapper, o Spring Boot 4 cria outro e ignora este.
+ */
 @Configuration
 public class JacksonConfig {
 
-
-    private static final DateTimeFormatter FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
-                    .withZone(ZoneOffset.UTC);
-
-
     @Bean
-    public ObjectMapper objectMapper() {
+    public JsonMapper jsonMapper() {
         SimpleModule module = new SimpleModule();
 
-        module.addSerializer(Instant.class, new StdSerializer<>(Instant.class) {
-            @Override
-            public void serialize(Instant value, JsonGenerator gen, SerializerProvider provider)
-                    throws IOException {
-                gen.writeString(FORMATTER.format(value));
-            }
-        });
-
+        // Aceita data com Z, com fuso ou sem fuso (formato antigo, lido como UTC)
         module.addDeserializer(Instant.class, new StdDeserializer<>(Instant.class) {
             @Override
-            public Instant deserialize(JsonParser p, DeserializationContext ctx)
-                    throws IOException {
-                String text = p.getText();
+            public Instant deserialize(JsonParser p, DeserializationContext ctx) {
+                String text = p.getString();
                 try {
                     return Instant.parse(text);
                 } catch (Exception e) {
@@ -56,9 +42,11 @@ public class JacksonConfig {
             }
         });
 
-        return new ObjectMapper()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-                .findAndRegisterModules()
-                .registerModule(module);
+        return JsonMapper.builder()
+                .findAndAddModules()
+                .addModule(module)
+                // Campo boolean ou numerico ausente vira false ou 0, como no Jackson 2
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .build();
     }
 }

@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    url: jdbc:h2:mem:${random.uuid};DB_CLOSE_DELAY=-1;MODE=PostgreSQL
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -17,6 +17,8 @@ NOTIFICATIONS_API_KEY: test-notifications-key
 JWT_SECRET: test-secret-key-for-tests-only-minimum-256-bits-long
 
 app:
+  outbox:
+    dispatch-delay-ms: 3600000
   webhook:
     mock-secret: ironvault-webhook-secret
     signature-tolerance-seconds: 300
