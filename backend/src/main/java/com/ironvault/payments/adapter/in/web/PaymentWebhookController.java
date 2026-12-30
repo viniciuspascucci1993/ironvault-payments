@@ -117,7 +117,7 @@ public class PaymentWebhookController {
         }
 
         handleMercadoPagoWebhookUseCase.handle(
-                String.valueOf(request.getId()),
+                request.getId() != null ? request.getId().toString() : null,
                 request.getData().getId()
         );
 

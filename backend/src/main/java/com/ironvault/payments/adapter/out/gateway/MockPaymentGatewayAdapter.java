@@ -51,7 +51,7 @@ public class MockPaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     @Override
-    public PaymentGatewayResult getPaymentStatus(String externalId) {
+    public PaymentGatewayResult getPaymentStatus(String externalId, String sellerAccessToken) {
         return new PaymentGatewayResult(
                 externalId,
                 PaymentStatus.APPROVED,

@@ -65,6 +65,12 @@ public class ProcessPaymentAsyncService {
             return;
         }
 
+        if (payment.getStatus() != PaymentStatus.PROCESSING || payment.getExternalId() != null) {
+            log.info("Processing skipped. Payment already sent to gateway paymentId={}", paymentId);
+            markOutbox(outboxEvent, OutboxEventStatus.PROCESSED);
+            return;
+        }
+
         try {
             String sellerAccessToken = merchantsClient.getMerchantAccessToken(payment.getMerchantId());
             BigDecimal applicationFee = payment.getAmount()

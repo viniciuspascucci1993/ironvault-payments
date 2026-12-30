@@ -7,5 +7,5 @@ import com.ironvault.payments.domain.model.PaymentGatewayResult;
 public interface PaymentGatewayPort {
 
     PaymentGatewayResult process(PaymentGatewayRequest payment);
-    PaymentGatewayResult getPaymentStatus(String externalId);
+    PaymentGatewayResult getPaymentStatus(String externalId, String sellerAccessToken);
 }

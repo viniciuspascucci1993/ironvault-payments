@@ -10,6 +10,10 @@ import com.mercadopago.client.payment.PaymentCreateRequest;
 import com.mercadopago.client.payment.PaymentPayerRequest;
 import com.mercadopago.core.MPRequestOptions;
 import com.mercadopago.exceptions.MPApiException;
+import com.mercadopago.exceptions.MPException;
+import com.mercadopago.net.Headers;
+import com.mercadopago.net.MPRequest;
+import com.mercadopago.net.MPResponse;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,11 +21,14 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 @Component
 @Primary
 @Slf4j
 public class MercadoPagoPixGatewayAdapter implements PaymentGatewayPort {
+
+    private static final String IDEMPOTENCY_HEADER = "x-idempotency-key";
 
     @Value("${app.mercadopago.access-token}")
     private String accessToken;
@@ -47,13 +54,16 @@ public class MercadoPagoPixGatewayAdapter implements PaymentGatewayPort {
                             .email(payment.getPayerEmail())
                             .build())
                     .applicationFee(request.getApplicationFee())
+                    .externalReference(payment.getId().toString())
                     .build();
 
             MPRequestOptions requestOptions = MPRequestOptions.builder()
                     .accessToken(request.getSellerAccessToken())
+                    // Mesma chave em toda tentativa: o Mercado Pago devolve o Pix já criado em vez de criar outro
+                    .customHeaders(Map.of(IDEMPOTENCY_HEADER, payment.getId().toString()))
                     .build();
 
-            var response = new PaymentClient().create(createRequest, requestOptions);
+            var response = new PaymentClient(this::sendWithOwnIdempotencyKey).create(createRequest, requestOptions);
 
             String externalId = String.valueOf(response.getId());
             String qrCode = response.getPointOfInteraction()
@@ -93,10 +103,22 @@ public class MercadoPagoPixGatewayAdapter implements PaymentGatewayPort {
 
     }
 
+    // O SDK sempre soma uma chave aleatória no POST; ela precisa sair para valer a nossa
+    private MPResponse sendWithOwnIdempotencyKey(MPRequest request) throws MPException, MPApiException {
+        if (request.getHeaders().containsKey(IDEMPOTENCY_HEADER)) {
+            request.getHeaders().remove(Headers.IDEMPOTENCY_KEY);
+        }
+        return MercadoPagoConfig.getHttpClient().send(request);
+    }
+
     @Override
-    public PaymentGatewayResult getPaymentStatus(String externalId) {
+    public PaymentGatewayResult getPaymentStatus(String externalId, String sellerAccessToken) {
         try {
-            var response = new PaymentClient().get(Long.parseLong(externalId));
+            var requestOptions = MPRequestOptions.builder()
+                    .accessToken(sellerAccessToken)
+                    .build();
+
+            var response = new PaymentClient().get(Long.parseLong(externalId), requestOptions);
 
             PaymentStatus status = switch (response.getStatus()) {
                 case "approved" -> PaymentStatus.APPROVED;

@@ -13,6 +13,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -70,4 +72,13 @@ public class PaymentRepositoryAdapter implements PaymentRepositoryPort {
                 .map(mapper::toDomain);
     }
 
+    @Override
+    public List<Payment> findAwaitingConfirmation(Instant createdAfter) {
+        return paymentJpaRepository
+                .findTop200ByStatusAndExternalIdIsNotNullAndCreatedAtAfterOrderByCreatedAtDesc(
+                        PaymentStatus.PROCESSING, createdAfter)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
 }
