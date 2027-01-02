@@ -119,12 +119,13 @@ class PaymentConfirmationIntegrationTest {
 
     @Test
     @DisplayName("Store notification should be retried when store is down")
-    void shouldRetryStoreNotification() {
+    void shouldRetryStoreNotification() throws InterruptedException {
         Payment payment = createSentPayment();
         approveInGateway(payment);
         webhook.handle(null, payment.getExternalId());
 
         when(storeClient.notifyOrderPaid(any())).thenReturn(false);
+        Thread.sleep(20); // o aviso só vence no instante seguinte ao que foi gravado
         storeNotificationService.dispatch();
 
         StoreNotification pending = new StoreNotification(payment.getId(), 1);
