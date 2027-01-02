@@ -13,11 +13,9 @@ import com.ironvault.payments.domain.port.out.PaymentGatewayPort;
 import com.ironvault.payments.domain.port.out.PaymentRepositoryPort;
 import com.ironvault.payments.domain.port.out.TransactionRepositoryPort;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -35,9 +33,7 @@ public class ProcessPaymentAsyncService {
     private final OutboxEventRepositoryPort outboxEventRepository;
     private final NotificationClient notificationClient;
     private final MerchantsClient merchantsClient;
-
-    @Value("${app.ironvault.commission-percentage}")
-    private BigDecimal commissionPercentage;
+    private final CommissionService commissionService;
 
     public ProcessPaymentAsyncService(PaymentRepositoryPort paymentRepositoryPort,
                                       PaymentGatewayPort paymentGatewayPort,
@@ -45,7 +41,8 @@ public class ProcessPaymentAsyncService {
                                       TransactionRepositoryPort transactionRepositoryPort,
                                       OutboxEventRepositoryPort outboxEventRepository,
                                       NotificationClient notificationClient,
-                                      MerchantsClient merchantsClient) {
+                                      MerchantsClient merchantsClient,
+                                      CommissionService commissionService) {
         this.paymentRepositoryPort = paymentRepositoryPort;
         this.paymentGatewayPort = paymentGatewayPort;
         this.declineReasonMapper = declineReasonMapper;
@@ -53,6 +50,7 @@ public class ProcessPaymentAsyncService {
         this.outboxEventRepository = outboxEventRepository;
         this.notificationClient = notificationClient;
         this.merchantsClient = merchantsClient;
+        this.commissionService = commissionService;
     }
 
     public void processPayment(UUID paymentId, OutboxEvent outboxEvent) {
@@ -73,9 +71,8 @@ public class ProcessPaymentAsyncService {
 
         try {
             String sellerAccessToken = merchantsClient.getMerchantAccessToken(payment.getMerchantId());
-            BigDecimal applicationFee = payment.getAmount()
-                    .multiply(commissionPercentage)
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            BigDecimal applicationFee =
+                    commissionService.feeFor(payment.getMerchantId(), payment.getAmount());
 
             var gatewayResult = paymentGatewayPort.process(
                     new PaymentGatewayRequest(payment, sellerAccessToken, applicationFee)

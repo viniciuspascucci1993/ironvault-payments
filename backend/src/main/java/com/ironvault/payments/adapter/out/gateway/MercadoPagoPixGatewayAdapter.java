@@ -53,7 +53,8 @@ public class MercadoPagoPixGatewayAdapter implements PaymentGatewayPort {
                     .payer(PaymentPayerRequest.builder()
                             .email(payment.getPayerEmail())
                             .build())
-                    .applicationFee(request.getApplicationFee())
+                    // Comissão zero não é enviada: vira um Pix comum da loja
+                    .applicationFee(request.getApplicationFee().signum() > 0 ? request.getApplicationFee() : null)
                     .externalReference(payment.getId().toString())
                     .build();
 

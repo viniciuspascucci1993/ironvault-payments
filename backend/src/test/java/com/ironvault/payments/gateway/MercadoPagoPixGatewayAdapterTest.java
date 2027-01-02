@@ -82,6 +82,16 @@ class MercadoPagoPixGatewayAdapterTest {
                 assertThat(sent.getHeaders()).containsEntry("Authorization", "Bearer TEST-seller"));
     }
 
+    @Test
+    @DisplayName("Should not send application_fee when commission is zero")
+    void shouldNotSendZeroFee() {
+        adapter.process(new PaymentGatewayRequest(payment(), "TEST-seller", new BigDecimal("2.25")));
+        adapter.process(new PaymentGatewayRequest(payment(), "TEST-seller", new BigDecimal("0.00")));
+
+        assertThat(requests.get(0).getPayload().has("application_fee")).isTrue();
+        assertThat(requests.get(1).getPayload().has("application_fee")).isFalse();
+    }
+
     private Payment payment() {
         return new Payment(UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("150.00"), "BRL",
                 PaymentStatus.PROCESSING, PaymentMethod.PIX, "teste", "teste@gmail.com",
