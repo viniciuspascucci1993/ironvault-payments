@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 @Component
 @Slf4j
@@ -21,19 +23,25 @@ public class ApiKeyValidationClient {
         this.internalApiKey = internalApiKey;
     }
 
-    public boolean validate(String apiKey) {
+    /** Pergunta ao auth de qual lojista é a chave. Vazio quando ela não vale. */
+    public Optional<UUID> findMerchantId(String apiKey) {
         try {
             var response = webClient.get()
-                    .uri("/api/keys/validate?key=" + apiKey)
+                    .uri("/api/keys/validate")
                     .header("X-Internal-Key", internalApiKey)
+                    .header("X-API-Key", apiKey)
                     .retrieve()
                     .bodyToMono(Map.class)
                     .block();
 
-            return Boolean.TRUE.equals(response != null ? response.get("valid") : false);
+            if (response == null || !Boolean.TRUE.equals(response.get("valid"))) {
+                return Optional.empty();
+            }
+
+            return Optional.of(UUID.fromString((String) response.get("merchantId")));
         } catch (Exception ex) {
             log.error("Error validating API key: {}", ex.getMessage());
-            return false;
+            return Optional.empty();
         }
     }
 }
